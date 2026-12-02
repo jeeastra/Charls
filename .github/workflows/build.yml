@@ -19,9 +19,11 @@ jobs:
           gradle-version: '8.9'
       - name: Decode Charls source
         run: |
-          base64 -d charls-source.payload.txt > source.zip
+          PAYLOAD=$(find . -maxdepth 1 -type f -name '*.payload.txt' -print -quit)
+          test -n "$PAYLOAD" || { echo 'No *.payload.txt found in repository root'; exit 1; }
+          base64 -d "$PAYLOAD" > source.zip
           unzip -o source.zip -d .
-          rm -f source.zip charls-source.payload.txt
+          rm -f source.zip "$PAYLOAD"
       - name: Stable debug key
         run: |
           mkdir -p app
