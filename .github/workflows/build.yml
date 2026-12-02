@@ -1,0 +1,71 @@
+name: Build Charls APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Expand Charls source ZIP
+        run: |
+          if [ -f jarvis-android.zip ]; then
+            unzip -o jarvis-android.zip -d .
+            rm jarvis-android.zip
+            git add -A
+            git config user.name "charls-build"
+            git config user.email "actions@github.com"
+            git commit -m "Expand Charls Android source" || true
+            git push || true
+          fi
+
+      - name: Create stable debug keystore
+        run: |
+          if [ ! -f app/jarvis.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore app/jarvis.keystore \
+              -storepass charls123 \
+              -keypass charls123 \
+              -alias charls \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Charls,O=Charls,C=IN"
+          fi
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: charls-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
+          
